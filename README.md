@@ -55,19 +55,22 @@ Triggers on push to `main`, `develop`, or `preprod`.
 - `develop` → prerelease with preid `dev`
 - `preprod` → prerelease with preid `preprod`
 
-Bump type on `main` comes from Conventional Commits:
+Bump type on `main` comes from Conventional Commits (messages since the last version tag):
 
 - `feat` → minor
 - `BREAKING CHANGE` / `major` → major
 - anything else → patch
 
+`bump-policy: last-commit` is intentional: the workflow still bumps when older version commits exist on the branch (common after CD). Using `all` would skip the bump whenever any prior bump commit appears in the examined history. Severity still uses the commit messages since the last tag (the action is not run with `check-last-commit-only`).
+
 On each qualifying push the workflow:
 
-1. Bumps `package.json` from commit messages.
-2. Syncs Android `versionName` / `versionCode` and iOS marketing version with `react-native-version`.
-3. Commits with `[skip ci]`, tags `v*`, and creates a **GitHub Release**.
-4. Builds the full-ABI Android release APK + AAB and attaches them to that release (`android-release` artifact as well).
-5. Runs the iOS placeholder workflow (`publish: true`). No IPA is produced until signing is configured.
+1. Installs JS deps (`yarn ci`) so native tooling can resolve `react-native`.
+2. Bumps `package.json` from commit messages.
+3. Syncs Android `versionName` / `versionCode` and iOS versions with the pinned `react-native-version` package. (The Xcode “Bundle React Native code and images” shell script avoids nested `\"` escapes so `pbxproj-dom` can parse the project on CI.)
+4. Commits with `[skip ci]`, tags `v*`, and creates a **GitHub Release**.
+5. Builds the full-ABI Android release APK + AAB and attaches them to that release (`android-release` artifact as well).
+6. Runs the iOS placeholder workflow (`publish: true`). No IPA is produced until signing is configured.
 
 This is platform deployment: installable Android binaries on GitHub. It does **not** upload to App Center, Google Play, App Store, or TestFlight.
 

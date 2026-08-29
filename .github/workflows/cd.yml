@@ -38,6 +38,9 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: yarn
 
+      - name: Install JS dependencies
+        run: yarn ci
+
       - name: Configure git
         run: |
           git config user.name "github-actions[bot]"
@@ -48,7 +51,7 @@ jobs:
         run: |
           if [ "${GITHUB_REF_NAME}" = "main" ]; then
             echo "version_type=" >> "$GITHUB_OUTPUT"
-            echo "preid=rc" >> "$GITHUB_OUTPUT"
+            echo "preid=" >> "$GITHUB_OUTPUT"
           elif [ "${GITHUB_REF_NAME}" = "develop" ]; then
             echo "version_type=prerelease" >> "$GITHUB_OUTPUT"
             echo "preid=dev" >> "$GITHUB_OUTPUT"
@@ -79,7 +82,7 @@ jobs:
             echo "package.json was not bumped; skipping native version sync."
             exit 0
           fi
-          npx --yes react-native-version --never-amend --skip-tag
+          yarn react-native-version --never-amend --skip-tag
 
       - name: Commit, tag, and push version
         id: meta
