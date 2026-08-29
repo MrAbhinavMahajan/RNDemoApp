@@ -1,0 +1,6 @@
+node_modules
+vendor
+coverage
+android
+ios
+Pods

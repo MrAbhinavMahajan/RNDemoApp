@@ -1,0 +1,98 @@
+name: iOS Build
+
+on:
+  workflow_call:
+    inputs:
+      publish:
+        description: Attach IPA to a GitHub Release once iOS signing is configured
+        type: boolean
+        required: false
+        default: false
+      tag:
+        description: Git tag of an existing GitHub Release to attach artifacts to
+        type: string
+        required: false
+        default: ''
+      ref:
+        description: Git ref to check out (use the bumped tag on CD)
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  build:
+    name: Build iOS
+    # Switch to macos-latest when enabling the real xcodebuild / CocoaPods steps below.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: iOS build placeholder
+        run: |
+          echo "iOS CI is not configured yet (no Apple signing certs)."
+          echo "publish=${{ inputs.publish }}"
+          echo "tag=${{ inputs.tag }}"
+          echo "ref=${{ inputs.ref }}"
+          echo "Enable the commented steps in .github/workflows/ios-build.yml when ready."
+
+      # --- Configure later (blog-aligned iOS build) ---
+      # Secrets to add: IOS_P12_BASE64, IOS_P12_PASSWORD, IOS_MOBILEPROVISION_BASE64, IOS_TEAM_ID
+      #
+      # - name: Checkout
+      #   uses: actions/checkout@v4
+      #   with:
+      #     ref: ${{ inputs.ref != '' && inputs.ref || github.sha }}
+      #
+      # - name: Setup Node.js
+      #   uses: actions/setup-node@v4
+      #   with:
+      #     node-version: ${{ env.NODE_VERSION }}
+      #     cache: yarn
+      #
+      # - name: Install JS dependencies
+      #   run: yarn ci
+      #
+      # - name: Setup Ruby
+      #   uses: ruby/setup-ruby@v1
+      #   with:
+      #     ruby-version: '3.3'
+      #     bundler-cache: true
+      #
+      # - name: Install CocoaPods
+      #   working-directory: ios
+      #   run: pod install
+      #
+      # - name: Build IPA
+      #   uses: yukinying/ios-build-action@master
+      #   with:
+      #     project-path: ios/RNDemoApp.xcodeproj
+      #     workspace-path: ios/RNDemoApp.xcworkspace
+      #     p12-base64: ${{ secrets.IOS_P12_BASE64 }}
+      #     mobileprovision-base64: ${{ secrets.IOS_MOBILEPROVISION_BASE64 }}
+      #     code-signing-identity: 'iPhone Distribution'
+      #     team-id: ${{ secrets.IOS_TEAM_ID }}
+      #     certificate-password: ${{ secrets.IOS_P12_PASSWORD }}
+      #     output-path: RNDemoApp.ipa
+      #
+      # - name: Upload iOS artifact
+      #   uses: actions/upload-artifact@v4
+      #   with:
+      #     name: ${{ inputs.publish == true && 'ios-release' || 'ios-pr' }}
+      #     path: RNDemoApp.ipa
+      #     if-no-files-found: error
+      #     retention-days: 14
+      #
+      # - name: Attach IPA to GitHub Release
+      #   if: ${{ inputs.publish == true && inputs.tag != '' }}
+      #   uses: softprops/action-gh-release@v2
+      #   with:
+      #     tag_name: ${{ inputs.tag }}
+      #     files: RNDemoApp.ipa
+      #     fail_on_unmatched_files: true
+      #   env:
+      #     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

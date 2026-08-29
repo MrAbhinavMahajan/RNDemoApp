@@ -1,0 +1,93 @@
+name: Android Build
+
+on:
+  workflow_call:
+    inputs:
+      publish:
+        description: Attach APK/AAB to a GitHub Release (not App Center or stores)
+        type: boolean
+        required: false
+        default: false
+      architectures:
+        description: React Native ABIs to compile
+        type: string
+        required: false
+        default: arm64-v8a
+      tag:
+        description: Git tag of an existing GitHub Release to attach artifacts to
+        type: string
+        required: false
+        default: ''
+      ref:
+        description: Git ref to check out (use the bumped tag on CD)
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  build:
+    name: Build Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref != '' && inputs.ref || github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: yarn
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install JS dependencies
+        run: yarn ci
+
+      - name: Make gradlew executable
+        run: chmod +x android/gradlew
+
+      - name: Build Android release APK and AAB
+        working-directory: android
+        run: >
+          ./gradlew assembleRelease bundleRelease
+          --no-daemon
+          -PreactNativeArchitectures=${{ inputs.architectures }}
+
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.publish == true && 'android-release' || 'android-pr' }}
+          path: |
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach artifacts to GitHub Release
+        if: ${{ inputs.publish == true && inputs.tag != '' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          files: |
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/bundle/release/*.aab
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

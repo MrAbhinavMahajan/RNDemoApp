@@ -1,0 +1,140 @@
+name: Continuous Deployment
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - preprod
+
+concurrency:
+  group: cd-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  version:
+    name: Semantic version and GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      skipped: ${{ steps.meta.outputs.skipped }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: yarn
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Resolve bump policy
+        id: bump_policy
+        run: |
+          if [ "${GITHUB_REF_NAME}" = "main" ]; then
+            echo "version_type=" >> "$GITHUB_OUTPUT"
+            echo "preid=rc" >> "$GITHUB_OUTPUT"
+          elif [ "${GITHUB_REF_NAME}" = "develop" ]; then
+            echo "version_type=prerelease" >> "$GITHUB_OUTPUT"
+            echo "preid=dev" >> "$GITHUB_OUTPUT"
+          else
+            echo "version_type=prerelease" >> "$GITHUB_OUTPUT"
+            echo "preid=preprod" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Bump package.json version
+        id: bump
+        uses: phips28/gh-action-bump-version@v11.0.7
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag-prefix: 'v'
+          skip-commit: 'true'
+          skip-tag: 'true'
+          skip-push: 'true'
+          default: patch
+          bump-policy: last-commit
+          preid: ${{ steps.bump_policy.outputs.preid }}
+          version-type: ${{ steps.bump_policy.outputs.version_type }}
+          commit-message: 'chore: bump version to {{version}} [skip ci]'
+
+      - name: Sync native versions
+        run: |
+          if git diff --quiet -- package.json; then
+            echo "package.json was not bumped; skipping native version sync."
+            exit 0
+          fi
+          npx --yes react-native-version --never-amend --skip-tag
+
+      - name: Commit, tag, and push version
+        id: meta
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          TAG="v${VERSION}"
+
+          git add package.json android/app/build.gradle ios/RNDemoApp.xcodeproj/project.pbxproj ios/RNDemoApp/Info.plist
+
+          if git diff --cached --quiet; then
+            echo "No version files changed; skipping release."
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git commit --no-verify -m "chore: bump version to ${VERSION} [skip ci]"
+          git tag "${TAG}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git push origin "${TAG}"
+
+          echo "skipped=false" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        if: steps.meta.outputs.skipped != 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          prerelease: ${{ github.ref_name != 'main' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  android-build:
+    name: Android platform build
+    needs: version
+    if: needs.version.outputs.skipped != 'true'
+    uses: ./.github/workflows/android-build.yml
+    with:
+      publish: true
+      architectures: armeabi-v7a,arm64-v8a,x86,x86_64
+      tag: ${{ needs.version.outputs.tag }}
+      ref: ${{ needs.version.outputs.tag }}
+    secrets: inherit
+
+  ios-build:
+    name: iOS platform build
+    needs: version
+    if: needs.version.outputs.skipped != 'true'
+    uses: ./.github/workflows/ios-build.yml
+    with:
+      publish: true
+      tag: ${{ needs.version.outputs.tag }}
+      ref: ${{ needs.version.outputs.tag }}
+    secrets: inherit
