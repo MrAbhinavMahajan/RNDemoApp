@@ -43,14 +43,17 @@ jobs:
         run: yarn typecheck
 
       - name: Unit tests
-        run: yarn test --coverage --ci --coverageReporters=json-summary --coverageReporters=json --coverageReporters=lcov --coverageReporters=text
+        shell: bash
+        run: |
+          set -o pipefail
+          yarn test --coverage --ci --coverageReporters=json-summary --coverageReporters=json --coverageReporters=lcov --coverageReporters=text | tee ./coverage.txt
 
       - name: Coverage comment
         if: github.event_name == 'pull_request'
         uses: MishaKav/jest-coverage-comment@v1
         with:
           coverage-summary-path: coverage/coverage-summary.json
-          coverage-path: coverage/lcov.info
+          coverage-path: ./coverage.txt
           title: Jest coverage
 
   android-build:
