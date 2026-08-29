@@ -1,15 +1,45 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   FlatList,
+  LayoutAnimation,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
+  UIManager,
   useColorScheme,
   View,
+  type LayoutChangeEvent,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { TodoItem } from './TodoItem';
 import type { Todo } from './types';
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+const animateLayout = () => {
+  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+};
+
+function TodoCellRenderer({
+  children,
+  style,
+  onLayout,
+}: {
+  children?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  onLayout?: (event: LayoutChangeEvent) => void;
+}) {
+  return (
+    <View collapsable={false} style={style} onLayout={onLayout}>
+      {children}
+    </View>
+  );
+}
 
 export function TodoList() {
   const isDark = useColorScheme() === 'dark';
@@ -26,6 +56,7 @@ export function TodoList() {
       return;
     }
 
+    animateLayout();
     setTodos((current) => [{ id: Date.now().toString(), title, done: false }, ...current]);
     setDraft('');
   };
@@ -37,6 +68,7 @@ export function TodoList() {
   };
 
   const deleteTodo = (id: string) => {
+    animateLayout();
     setTodos((current) => current.filter((todo) => todo.id !== id));
   };
 
@@ -67,6 +99,8 @@ export function TodoList() {
       <FlatList
         data={todos}
         keyExtractor={(item) => item.id}
+        CellRendererComponent={TodoCellRenderer}
+        removeClippedSubviews={false}
         contentContainerStyle={todos.length === 0 ? styles.emptyList : undefined}
         ListEmptyComponent={
           <Text style={[styles.empty, { color: colors.muted }]}>No todos yet</Text>

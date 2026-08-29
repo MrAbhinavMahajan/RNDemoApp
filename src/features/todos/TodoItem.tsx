@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, Pressable, StyleSheet, Text } from 'react-native';
 import type { Todo } from './types';
 
 type TodoItemProps = {
@@ -10,8 +11,47 @@ type TodoItemProps = {
 };
 
 export function TodoItem({ todo, textColor, mutedColor, onToggle, onDelete }: TodoItemProps) {
+  const progress = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    progress.setValue(0);
+    Animated.timing(progress, {
+      toValue: 1,
+      duration: 280,
+      useNativeDriver: true,
+    }).start();
+  }, [progress, todo.id]);
+
+  const handleDelete = () => {
+    Animated.timing(progress, {
+      toValue: 0,
+      duration: 220,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) {
+        onDelete(todo.id);
+      }
+    });
+  };
+
   return (
-    <View style={styles.row}>
+    <Animated.View
+      collapsable={false}
+      style={[
+        styles.row,
+        {
+          opacity: progress,
+          transform: [
+            {
+              translateY: progress.interpolate({
+                inputRange: [0, 1],
+                outputRange: [-12, 0],
+              }),
+            },
+          ],
+        },
+      ]}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ checked: todo.done }}
@@ -25,12 +65,12 @@ export function TodoItem({ todo, textColor, mutedColor, onToggle, onDelete }: To
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Delete ${todo.title}`}
-        onPress={() => onDelete(todo.id)}
+        onPress={handleDelete}
         hitSlop={8}
       >
         <Text style={[styles.delete, { color: mutedColor }]}>Delete</Text>
       </Pressable>
-    </View>
+    </Animated.View>
   );
 }
 
