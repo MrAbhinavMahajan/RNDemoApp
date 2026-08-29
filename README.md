@@ -20,4 +20,5 @@
 
 ## Semantic Version
 
-`v<Major>.<Minor>.<Patch>-<Pre-ReleaseID>.Iteration`
+`v<Major>.<Minor>.<Patch>-<Pre-ReleaseID>.<Iteration>`
+<img width="597" height="340" alt="Screenshot 2026-08-29 at 12 05 58 PM" src="https://github.com/user-attachments/assets/1b1e7430-7a02-4fde-8653-27ec78ef95af" />
